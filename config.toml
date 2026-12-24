@@ -1,0 +1,221 @@
+# ==============================================================================
+# mise (mise-en-place) — Configuração única da estação de trabalho
+# https://mise.jdx.dev
+#
+# Vale para Linux desktop (linux/) e WSL 2 (wsl/). Não mantenha outros
+# config.toml: este é o único ponto de verdade para ferramentas e tarefas.
+#
+# Aplicar globalmente (symlink, para git pull atualizar a config):
+#   ln -sfn "$PWD" "${XDG_CONFIG_HOME:-$HOME/.config}/mise"
+#
+# Comandos principais:
+#   mise bootstrap            # Provisiona ferramentas, pacotes e hooks
+#   mise run check:all        # Verifica o estado do ambiente sem instalar nada
+#   mise run wsl:check        # Verificação específica da camada WSL
+# ==============================================================================
+
+min_version = "2026.9.0"
+
+[settings]
+experimental = true
+legacy_version_file = true
+idiomatic_version_file_enable_tools = ["bun", "go", "java", "node"]
+jobs = 4
+shims = true
+
+[env]
+# Go fica no toolchain do mise. Projetos ainda podem pedir outra versão
+# com a diretiva toolchain do go.mod.
+GOTOOLCHAIN = "local"
+
+[vars]
+# config_root da config global é $HOME. Este caminho segue o symlink
+# ~/.config/mise até o clone, e as tasks enxergam vars (não config_source).
+setup_root = "{{ config_source | canonicalize | dirname }}"
+
+# Sem ~/.bash_profile: no Ubuntu ele esconde o ~/.profile, que é quem
+# coloca ~/.local/bin no PATH. O ~/.zshrc e o ~/.zprofile vêm de wsl/zsh/.
+[bootstrap.mise_shell_activate]
+bashrc = "activate"
+zshrc = false
+
+[bootstrap.hooks]
+# canonicalize segue o symlink ~/.config/mise -> este clone.
+pre-packages = "bash \"{{ vars.setup_root }}/wsl/scripts/apt-git-ppa.sh\""
+# Depois das ferramentas: o zshrc chama starship, fzf e zoxide do mise.
+post-tools = "bash \"{{ vars.setup_root }}/wsl/scripts/shell-setup.sh\""
+
+[dotfiles]
+"~/.gitconfig/delta" = { block = """
+[core]
+    pager = delta
+[interactive]
+    diffFilter = delta --color-only
+[delta]
+    navigate = true
+    line-numbers = true
+""" }
+
+"~/.gitconfig/defaults" = { block = """
+[core]
+    autocrlf = false
+    fsmonitor = true
+    untrackedCache = true
+[init]
+    defaultBranch = main
+[pull]
+    rebase = true
+[alias]
+    lg = log --oneline --graph --decorate --all
+    st = status -sb
+""" }
+
+[bootstrap.packages]
+"apt:ca-certificates" = "latest"
+"apt:curl" = "latest"
+"apt:unzip" = "latest"
+"apt:gnupg" = "latest"
+"apt:software-properties-common" = "latest"
+"apt:git" = "latest"
+"apt:build-essential" = "latest"
+"apt:pkg-config" = "latest"
+"apt:zsh" = "latest"
+"apt:wget" = "latest"
+"apt:zip" = "latest"
+"apt:htop" = "latest"
+"apt:tree" = "latest"
+"apt:lsb-release" = "latest"
+
+# ==============================================================================
+# Ferramentas e runtimes gerenciados pelo mise
+# Versões fixadas na camada WSL + ferramentas adicionais do desktop Linux.
+# ==============================================================================
+[tools]
+# --- Runtimes e Linguagens ---
+node = "24"
+bun = "1.4"
+pnpm = "latest"
+java = "temurin-25"
+go = "1.27"
+rust = "latest"
+python = "3.14"
+uv = "latest"
+
+# --- Build & Frameworks JVM ---
+maven = "latest"
+gradle = "latest"
+spring-boot = "4.1.1"
+
+# --- Utilitários Modernos de Terminal ---
+bat = "latest"
+eza = "latest"
+ripgrep = "latest"
+fd = "latest"
+zoxide = "latest"
+fzf = "latest"
+jq = "latest"
+delta = "latest"
+starship = "latest"
+fastfetch = "latest"
+gh = "latest"
+glab = "latest"
+d2 = "latest"
+tsuru = "latest"
+
+# --- Binários Globais de Ecossistemas ---
+"cargo:worktrunk" = "latest"   # 'wt' para gerenciamento de git worktrees
+"npm:@usebruno/cli" = "latest" # 'bru' executor de coleções de teste de API do Bruno
+
+# ==============================================================================
+# Tarefas de automação e provisionamento
+# Módulos linux/tasks/ detectam WSL e não executam nada dentro da distro.
+# ==============================================================================
+[tasks.bootstrap]
+description = "Provisiona a máquina completa (Sistema, Apps, Mise e Agentes)"
+dir = "{{ vars.setup_root }}"
+depends = [
+  "system:deps",
+  "system:docker",
+  "install:fonts",
+  "install:flatpaks",
+  "install:snaps",
+  "mise:tools",
+  "install:agents"
+]
+run = """
+echo "═══════════════════════════════════════════════════════════════════"
+echo "🎉 PARABÉNS! Sua estação de trabalho está 100% pronta para produzir!"
+echo "═══════════════════════════════════════════════════════════════════"
+"""
+
+[tasks."mise:tools"]
+description = "Instala todas as ferramentas declaradas na seção [tools]"
+dir = "{{ vars.setup_root }}"
+run = "mise install --yes"
+
+[tasks."system:deps"]
+description = "Instala compiladores base e bibliotecas C/C++ via APT (desktop)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/system-deps.sh"
+
+[tasks."system:docker"]
+description = "Instala Docker Engine, Docker Compose e permissões de usuário (desktop)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/docker.sh"
+
+[tasks."install:fonts"]
+description = "Instala JetBrains Mono Nerd Font para suporte a ícones no terminal (desktop)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/fonts.sh"
+
+[tasks."install:flatpaks"]
+description = "Configura Flathub e instala Bitwarden, Bruno e Obsidian (desktop)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/flatpaks.sh"
+
+[tasks."install:snaps"]
+description = "Instala e verifica aplicativos Snap (Firefox, etc.) (desktop)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/snaps.sh"
+
+[tasks."install:agents"]
+description = "Instala e atualiza os Agentes de IA (OpenCode, Codex, Herdr, etc.)"
+dir = "{{ vars.setup_root }}"
+run = "./linux/tasks/agents.sh"
+
+[tasks."check:all"]
+description = "Executa verificação de status de todos os módulos sem instalar nada"
+dir = "{{ vars.setup_root }}"
+run = """
+if [ -n "${WSL_DISTRO_NAME:-}" ] || { [ -d /mnt/c/Windows ] && [ -e /proc/sys/fs/binfmt_misc/WSLInterop ]; }; then
+  bash wsl/scripts/check.sh
+else
+  echo "=== 1. DEPENDÊNCIAS DE SISTEMA ==="
+  ./linux/tasks/system-deps.sh --check
+  echo ""
+  echo "=== 2. DOCKER ==="
+  ./linux/tasks/docker.sh --check
+  echo ""
+  echo "=== 3. FONTES NERD ==="
+  ./linux/tasks/fonts.sh --check
+  echo ""
+  echo "=== 4. FLATPAKS ==="
+  ./linux/tasks/flatpaks.sh --check
+  echo ""
+  echo "=== 5. SNAPS ==="
+  ./linux/tasks/snaps.sh --check
+  echo ""
+  echo "=== 6. AGENTES DE IA ==="
+  ./linux/tasks/agents.sh --check
+fi
+"""
+
+[tasks.check]
+description = "Mostra as versões instaladas por este setup (WSL)"
+dir = "{{ vars.setup_root }}"
+run = "bash wsl/scripts/check.sh"
+
+[tasks."wsl:check"]
+description = "Verifica ferramentas, zsh, git config e wsl.conf dentro do WSL"
+dir = "{{ vars.setup_root }}"
+run = "bash wsl/scripts/check.sh"

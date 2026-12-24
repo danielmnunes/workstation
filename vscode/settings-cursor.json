@@ -1,0 +1,14 @@
+{
+    "window.autoDetectColorScheme": false,
+    "cursor.composer.queueMessageDefaultBehavior": "steer",
+    "cursor.composer.shouldChimeAfterChatFinishes": true,
+    "git.autofetch": true,
+    "git.confirmSync": false,
+    "files.autoSave": "afterDelay",
+    "editor.mouseWheelZoom": true,
+    "explorer.confirmDelete": false,
+    "cursor.composer.editorConversationDensity": "compact-all-grouped",
+    "editor.fontFamily": "'IntoneMono Nerd Font'",
+    "editor.fontLigatures": true,
+    "terminal.integrated.fontFamily": "'MesloLGS Nerd Font', monospace"
+}
