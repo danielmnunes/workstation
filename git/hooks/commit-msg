@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Bloqueia commits cuja mensagem final não tem o trailer Assisted-by.
+# Bloqueia commits cuja mensagem final não tem um trailer Assisted-by válido.
 # Roda depois do prepare-commit-msg e depois que o usuário salvou a
-# mensagem no editor. Se a mensagem não tiver 'Assisted-by:', aborta
-# com exit 1 e o commit não acontece.
+# mensagem no editor. Usa `git interpret-trailers --parse` para ter 100%
+# de paridade com o Git e com o agregador ai_coauthors.py.
 #
-# Aceita os mesmos opt-outs do prepare-commit-msg:
+# Opt-outs aceitos:
 #   GIT_NO_ASSISTED_BY=1 git commit ...
 #   # nokey assisted-by   (linha na mensagem)
 #
@@ -33,22 +33,50 @@ if grep -qE '^#\s*nokey\s+assisted-by' "$msg_file" 2>/dev/null; then
   exit 0
 fi
 
-# Trailer presente? Casa linhas como "Assisted-by: Foo:bar".
-if grep -qE '^Assisted-by: [^[:space:]]' "$msg_file"; then
+# Extrai apenas trailers reais reconhecidos pelo Git (parágrafo final após linha em branco).
+is_valid_value() {
+  local val="$1"
+  # Rejeita vazio ou apenas espaços.
+  [[ -z "$val" ]] && return 1
+  # Rejeita apenas parênteses sem agente: "(modelo)" ou "()".
+  [[ "$val" =~ ^\([^()]*\)$ ]] && return 1
+  # Rejeita parênteses vazios ao final: "Agente ()" ou "Agente (   )".
+  [[ "$val" =~ \([[:space:]]*\)[[:space:]]*$ ]] && return 1
+  return 0
+}
+
+valid=false
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  # Divide no primeiro ":"
+  key="${line%%:*}"
+  val="${line#*:}"
+  # Remove espaços nas pontas de key e val.
+  key="${key#"${key%%[![:space:]]*}"}"
+  key="${key%"${key##*[![:space:]]}"}"
+  val="${val#"${val%%[![:space:]]*}"}"
+  val="${val%"${val##*[![:space:]]}"}"
+  if [[ "${key,,}" == "assisted-by" ]] && is_valid_value "$val"; then
+    valid=true
+    break
+  fi
+done < <(git interpret-trailers --parse "$msg_file" 2>/dev/null || true)
+
+if [[ "$valid" == true ]]; then
   exit 0
 fi
 
 cat >&2 <<'EOF'
-Commit blocked: the message must contain an "Assisted-by" Git trailer.
-    Add the following to the end of the message: Assisted-by: MODEL_VERSION and AGENT_NAME
+Commit blocked: the message must contain a valid "Assisted-by" Git trailer
+in the final trailer block (after a blank line).
+    Format: Assisted-by: AGENT_NAME (MODEL_VERSION)
 See examples:
-    Assisted-by: gemini-3.8-flash and Antigravity CLI
-    Assisted-by: gpt-6.1-sol and Codex
-    Assisted-by: claude-haiku-5.5 and GitHub Copilot CLI
-    Assisted-by: claude-sonnet-5.5 and GitHub Copilot CLI
-    Assisted-by: gpt-6-luna and GitHub Copilot CLI
-    Assisted-by: qwen3.8-max and OpenCode
-    Assisted-by: minimax-m3 and OpenCode
-    Assisted-by: deepseek-v4.1-flash and OpenCode
+    Assisted-by: Antigravity (gemini-3.8-flash)
+    Assisted-by: Antigravity CLI (gemini-3.8-flash)
+    Assisted-by: OpenAI Codex (gpt-6.1-sol)
+    Assisted-by: Claude Code (claude-sonnet-4.6)
+    Assisted-by: GitHub Copilot (claude-sonnet-5.5)
+    Assisted-by: OpenCode (deepseek-v4.1-flash)
+    Assisted-by: Cursor (grok-4.7)
 EOF
 exit 1

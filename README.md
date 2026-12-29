@@ -38,7 +38,7 @@ Nenhum nome de usuário do Windows fica hardcoded: o `zsh/.zshrc` detecta o bin�
 
 ## Git hooks
 
-O hook global [`git/hooks/commit-msg`](git/hooks/commit-msg) exige o trailer `Assisted-by: MODEL_VERSION and AGENT_NAME` em commits (exceto merges ou quando há opt-out via `GIT_NO_ASSISTED_BY=1` / `# nokey assisted-by`).
+O hook global [`git/hooks/commit-msg`](git/hooks/commit-msg) exige o trailer `Assisted-by: AGENT_NAME (MODEL_VERSION)` em commits (exceto merges ou quando há opt-out via `GIT_NO_ASSISTED_BY=1` / `# nokey assisted-by`), validado com `git interpret-trailers --parse`.
 
 Ele é instalado automaticamente no bootstrap (desktop e WSL) e pode ser reaplicado isoladamente com:
 
