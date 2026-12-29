@@ -61,6 +61,7 @@ post-tools = "bash \"{{ vars.setup_root }}/wsl/scripts/shell-setup.sh\""
     autocrlf = false
     fsmonitor = true
     untrackedCache = true
+    hooksPath = ~/.config/git/hooks
 [init]
     defaultBranch = main
 [pull]
@@ -140,6 +141,7 @@ depends = [
   "install:flatpaks",
   "install:snaps",
   "mise:tools",
+  "git:hooks",
   "install:agents"
 ]
 run = """
@@ -152,6 +154,16 @@ echo "════════════════════════�
 description = "Instala todas as ferramentas declaradas na seção [tools]"
 dir = "{{ vars.setup_root }}"
 run = "mise install --yes"
+
+[tasks."git:hooks"]
+description = "Instala hooks globais do Git (commit-msg para trailer Assisted-by)"
+dir = "{{ vars.setup_root }}"
+run = """
+hooks_dir="${XDG_CONFIG_HOME:-$HOME/.config}/git/hooks"
+mkdir -p "$hooks_dir"
+install -m 755 git/hooks/commit-msg "$hooks_dir/commit-msg"
+git config --global core.hooksPath '~/.config/git/hooks'
+"""
 
 [tasks."system:deps"]
 description = "Instala compiladores base e bibliotecas C/C++ via APT (desktop)"

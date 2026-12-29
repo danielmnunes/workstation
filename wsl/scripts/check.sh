@@ -61,6 +61,17 @@ expect_git core.untrackedCache true
 expect_git alias.st "status -sb"
 expect_git alias.lg "log --oneline --graph --decorate --all"
 
+hooks_path="$(git config --global --get core.hooksPath || true)"
+expected_hooks_dir="${XDG_CONFIG_HOME:-$HOME/.config}/git/hooks"
+if [[ "$hooks_path" != "~/.config/git/hooks" && "$hooks_path" != "$expected_hooks_dir" ]]; then
+  echo "git config core.hooksPath = '${hooks_path}'. O esperado é '~/.config/git/hooks' ou '${expected_hooks_dir}'." >&2
+  exit 1
+fi
+if [[ ! -x "${expected_hooks_dir}/commit-msg" ]]; then
+  echo "Hook commit-msg ausente ou sem permissão de execução em ${expected_hooks_dir}/commit-msg." >&2
+  exit 1
+fi
+
 if [[ -n "${WSL_DISTRO_NAME:-}" ]] || { [[ -d /mnt/c/Windows ]] && [[ -e /proc/sys/fs/binfmt_misc/WSLInterop ]]; }; then
   grep -q '^systemd=true$' /etc/wsl.conf
   grep -q '^appendWindowsPath=false$' /etc/wsl.conf

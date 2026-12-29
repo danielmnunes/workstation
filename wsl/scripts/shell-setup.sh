@@ -18,10 +18,11 @@ if [[ ! -f "$zinit_home/zinit.zsh" ]]; then
   git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$zinit_home"
 fi
 
-mkdir -p "$HOME/.zsh/completions" "$config_home" "$HOME/dev"
+mkdir -p "$HOME/.zsh/completions" "$config_home" "$config_home/git/hooks" "$HOME/dev"
 cp "$repo/wsl/zsh/.zshrc" "$HOME/.zshrc"
 cp "$repo/wsl/zsh/.zprofile" "$HOME/.zprofile"
 cp "$repo/wsl/starship/starship.toml" "$config_home/starship.toml"
+install -m 755 "$repo/git/hooks/commit-msg" "$config_home/git/hooks/commit-msg"
 
 login_shell="$(getent passwd "$user" | cut -d: -f7)"
 if [[ "$login_shell" != "$zsh_bin" ]]; then

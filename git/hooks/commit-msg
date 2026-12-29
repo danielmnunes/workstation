@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Bloqueia commits cuja mensagem final não tem o trailer Assisted-by.
+# Roda depois do prepare-commit-msg e depois que o usuário salvou a
+# mensagem no editor. Se a mensagem não tiver 'Assisted-by:', aborta
+# com exit 1 e o commit não acontece.
+#
+# Aceita os mesmos opt-outs do prepare-commit-msg:
+#   GIT_NO_ASSISTED_BY=1 git commit ...
+#   # nokey assisted-by   (linha na mensagem)
+#
+# Pula merges: git cria a mensagem automática ("Merge branch ..."),
+# não é autoria do agente, então não exige trailer.
+#
+# Ref: git help hooks (seção commit-msg)
+set -euo pipefail
+
+msg_file="${1:-}"
+[[ -z "$msg_file" || ! -f "$msg_file" ]] && exit 0
+
+# Merge em andamento: .git/MERGE_HEAD existe durante o commit de merge.
+git_dir="$(git rev-parse --git-dir 2>/dev/null || true)"
+if [[ -n "$git_dir" && -f "$git_dir/MERGE_HEAD" ]]; then
+  exit 0
+fi
+
+# Opt-out por env var.
+if [[ -n "${GIT_NO_ASSISTED_BY:-}" ]]; then
+  exit 0
+fi
+
+# Opt-out pela própria mensagem.
+if grep -qE '^#\s*nokey\s+assisted-by' "$msg_file" 2>/dev/null; then
+  exit 0
+fi
+
+# Trailer presente? Casa linhas como "Assisted-by: Foo:bar".
+if grep -qE '^Assisted-by: [^[:space:]]' "$msg_file"; then
+  exit 0
+fi
+
+cat >&2 <<'EOF'
+Commit blocked: the message must contain an "Assisted-by" Git trailer.
+    Add the following to the end of the message: Assisted-by: MODEL_VERSION and AGENT_NAME
+See examples:
+    Assisted-by: gemini-3.8-flash and Antigravity CLI
+    Assisted-by: gpt-6.1-sol and Codex
+    Assisted-by: claude-haiku-5.5 and GitHub Copilot CLI
+    Assisted-by: claude-sonnet-5.5 and GitHub Copilot CLI
+    Assisted-by: gpt-6-luna and GitHub Copilot CLI
+    Assisted-by: qwen3.8-max and OpenCode
+    Assisted-by: minimax-m3 and OpenCode
+    Assisted-by: deepseek-v4.1-flash and OpenCode
+EOF
+exit 1
